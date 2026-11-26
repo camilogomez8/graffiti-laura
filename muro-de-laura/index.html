@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>El muro de Laura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Spray+Paint&family=Sedgwick+Ave+Display&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16141a;--ink:#f4efe9;--soft:#a79f99;--pink:#ff2e88;--yel:#ffd400;--card:#221f27;--line:#3a3540}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:12px;min-height:44px;padding:0 16px;background:var(--card);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.hide{display:none!important}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;background:#666;margin-right:6px;vertical-align:-1px}
+.dot.ok{background:#4cff8a;box-shadow:0 0 8px #4cff8a}
+/* Muro */
+#muro{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
+.stage{flex:1;display:grid;place-items:center;overflow:hidden;position:relative}
+.frame{position:relative;aspect-ratio:16/9;width:min(100vw,calc((100vh - 60px)*16/9))}
+:fullscreen .frame{width:min(100vw,calc(100vh*16/9))}
+.frame canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.qr{position:absolute;right:2.5%;bottom:4%;background:#fff;color:#111;border-radius:16px;padding:14px;width:clamp(170px,19%,300px);text-align:center;box-shadow:0 10px 40px #0009;transform:rotate(2deg)}
+.qr svg{width:100%;height:auto;display:block}
+.qr b{display:block;font-family:"Sedgwick Ave Display",cursive;font-weight:400;font-size:clamp(20px,2.2vw,34px);line-height:1;margin-bottom:6px}
+.qr small{display:block;font-size:clamp(11px,.9vw,15px);margin-top:6px;color:#444}
+.bar{height:60px;display:flex;align-items:center;gap:10px;padding:0 14px;background:#0d0c10;border-top:1px solid var(--line);overflow-x:auto}
+:fullscreen .bar{display:none}
+.bar .st{color:var(--soft);font-size:14px;white-space:nowrap;margin-right:auto}
+.bar>button{white-space:nowrap;flex:none}
+.danger[data-armed=true]{background:#7a1430;border-color:var(--pink)}
+/* Lata */
+#lata{max-width:520px;margin:0 auto;padding:14px 14px 24px;min-height:100%;display:flex;flex-direction:column;gap:10px}
+h1{font-family:"Sedgwick Ave Display",cursive;font-weight:400;font-size:46px;line-height:1;margin:6px 0 0}
+.top{display:flex;align-items:center;gap:10px}
+.top h2{font-family:"Sedgwick Ave Display",cursive;font-weight:400;font-size:32px;margin:0;line-height:1}
+.top .st{margin-left:auto;font-size:13px;color:var(--soft);text-align:right}
+label.f{display:block;font-size:14px;color:var(--soft);margin:2px 0 4px}
+input[type=text]{width:100%;min-height:44px;font-size:16px;padding:0 12px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.lsw{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.lsw button{aspect-ratio:1;min-height:34px;padding:0;border-radius:50%;border:2px solid #0008}
+.lsw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.big{width:100%;min-height:56px;font-size:18px;font-weight:800;border:0;background:var(--pink);color:#fff}
+.note{color:var(--soft);font-size:14px;margin:0}
+.nozzle{flex:1;min-height:200px;border-radius:24px;border:0;background:radial-gradient(circle at 50% 40%,#ff5aa3,#c0135f 70%);color:#fff;font-size:22px;font-weight:800;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:inset 0 -10px 0 #0003}
+.nozzle.on{filter:brightness(1.25);transform:scale(.985)}
+.pad{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:2px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none;background:#7b6f66}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.can{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.meter{height:18px;border-radius:9px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:100%;background:var(--yel);transition:width .1s}
+.shake{background:var(--yel);color:#111;font-weight:800;border:0}
+.shake.need{animation:wob .5s infinite}
+@keyframes wob{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){.shake.need{animation:none}}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+summary{cursor:pointer;min-height:32px;line-height:32px}
+details>div{display:grid;gap:8px;padding:6px 0 4px}
+input[type=range]{width:100%}
+</style>
+</head>
+<body>
+
+<!-- ===== MURO (televisor) ===== -->
+<div id="muro" class="hide">
+  <div class="stage"><div class="frame" id="frame">
+    <canvas id="bg" width="1920" height="1080"></canvas>
+    <canvas id="paint" width="1920" height="1080"></canvas>
+    <canvas id="fx" width="1920" height="1080"></canvas>
+    <div class="qr" id="qr"><b>Agarra una lata</b><div id="qrImg"></div><small>Escanea con tu celular</small></div>
+  </div></div>
+  <div class="bar">
+    <span class="st" id="mStatus"><span class="dot"></span>Conectando…</span>
+    <button id="bQr">Ocultar QR</button>
+    <button id="bFull">Pantalla completa</button>
+    <button id="bPng">Descargar imagen</button>
+    <button id="bReset" class="danger">Empezar de nuevo</button>
+  </div>
+</div>
+
+<!-- ===== LATA (celular) ===== -->
+<div id="lata" class="hide">
+  <div id="start">
+    <h1>La lata</h1>
+    <p class="note" style="margin:8px 0 14px">Vas a pintar en el muro de Laura. Escribe tu nombre y activa la lata. Si el celular pide permiso para usar el movimiento, toca Permitir.</p>
+    <label class="f" for="name">Tu nombre</label>
+    <input type="text" id="name" maxlength="20" autocomplete="off" placeholder="Así sale junto a tu lata">
+    <button class="big" id="bStart" style="margin-top:14px">Activar la lata</button>
+    <p class="note" id="startMsg" style="margin-top:10px"></p>
+  </div>
+
+  <div id="main" class="hide" style="display:flex;flex-direction:column;gap:10px;flex:1">
+    <div class="top"><h2>La lata</h2><span class="st" id="lStatus"><span class="dot"></span>Conectando…</span></div>
+    <div class="lsw" id="lSw"></div>
+    <div class="seg" id="sizes"><button data-s="0" aria-pressed="false">Fina</button><button data-s="1" aria-pressed="true">Media</button><button data-s="2" aria-pressed="false">Gorda</button></div>
+    <div class="seg two" id="modes"><button data-m="spray" aria-pressed="true">Aerosol</button><button data-m="sten" aria-pressed="false">Stencil</button></div>
+    <input type="text" id="stenTxt" class="hide" maxlength="28" value="Feliz cumple, Laura" aria-label="Texto del stencil">
+
+    <div id="gyroUI" style="display:flex;flex-direction:column;gap:10px;flex:1">
+      <p class="note" id="calMsg">Apunta al centro del televisor y toca Calibrar.</p>
+      <button class="nozzle" id="nozzle">Mantén para pintar</button>
+    </div>
+    <div id="padUI" class="hide">
+      <div class="pad" id="pad"><canvas id="pBg" width="640" height="360"></canvas><canvas id="pPaint" width="640" height="360"></canvas></div>
+      <p class="note" id="padMsg" style="margin-top:6px">Desliza el dedo sobre el muro en miniatura.</p>
+    </div>
+
+    <div class="can">
+      <div class="meter" aria-label="Pintura en la lata"><i id="meter"></i></div>
+      <button class="shake" id="shake">Agitar</button>
+      <button id="bCal">Calibrar</button>
+    </div>
+    <details>
+      <summary>Ajustes</summary>
+      <div>
+        <div class="seg two" id="ctrl"><button data-c="gyro" aria-pressed="true">Apuntar con el celular</button><button data-c="pad" aria-pressed="false">Con el dedo</button></div>
+        <label class="f" for="sens">Sensibilidad al apuntar</label>
+        <input type="range" id="sens" min="20" max="90" value="50">
+      </div>
+    </details>
+  </div>
+</div>
+
+<script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
+<script>
+{
+const W=1920,H=1080;
+const PAL=['#ff2e88','#ffd400','#00d1ff','#7cff4f','#ff6a00','#b46bff','#ffffff','#111111'];
+const SIZES=[.007,.014,.026];
+const $=id=>document.getElementById(id);
+const okColor=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
+const num=(v,a,b)=>{v=+v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):a};
+const r4=v=>Math.round(v*1e4)/1e4;
+const store=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+function rgba(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`}
+function seeded(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function status(el,ok,txt){el.textContent='';const d=document.createElement('span');d.className='dot'+(ok?' ok':'');el.append(d,txt)}
+
+/* Ladrillos */
+function bricks(g,w,h){
+  const rnd=seeded(27),rows=18,bh=h/rows,bw=w/11,m=Math.max(2,h/280);
+  g.fillStyle='#776a61';g.fillRect(0,0,w,h);
+  const tones=['#9c3b2a','#a8442f','#8f3426','#b04d35','#93402f','#a23d2b'];
+  for(let r=0;r<rows;r++){const off=r%2?bw/2:0;
+    for(let x=-off;x<w;x+=bw){const t=tones[Math.floor(rnd()*tones.length)],X=x+m/2,Y=r*bh+m/2,BW=bw-m,BH=bh-m;
+      g.fillStyle=t;g.fillRect(X,Y,BW,BH);
+      g.fillStyle='rgba(255,220,200,.10)';g.fillRect(X,Y,BW,Math.max(1,BH*.12));
+      g.fillStyle='rgba(0,0,0,.22)';g.fillRect(X,Y+BH*.82,BW,BH*.18);
+      for(let i=0;i<BW*BH/900;i++){g.fillStyle=rnd()<.5?'rgba(0,0,0,.12)':'rgba(255,255,255,.06)';g.fillRect(X+rnd()*BW,Y+rnd()*BH,1+rnd()*2,1+rnd()*2)}}}
+  const v=g.createRadialGradient(w/2,h/2,h*.3,w/2,h/2,w*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=v;g.fillRect(0,0,w,h);
+}
+
+/* Pintura */
+function dab(g,w,h,x,y,r,c){
+  const X=x*w,Y=y*h,R=r*w,gr=g.createRadialGradient(X,Y,0,X,Y,R);
+  gr.addColorStop(0,rgba(c,.5));gr.addColorStop(.55,rgba(c,.22));gr.addColorStop(1,rgba(c,0));
+  g.fillStyle=gr;g.beginPath();g.arc(X,Y,R,0,6.2832);g.fill();
+  g.fillStyle=rgba(c,.55);const n=Math.max(2,R*.35),p=Math.max(1,w/1200);
+  for(let i=0;i<n;i++){const a=Math.random()*6.2832,d=R*(.5+Math.random()*.8);g.fillRect(X+Math.cos(a)*d,Y+Math.sin(a)*d,p*1.4,p*1.4)}
+}
+function stroke(g,w,h,r,c,pts,onDab){
+  if(pts.length<2)return;let px=pts[0],py=pts[1];
+  if(pts.length===2){dab(g,w,h,px,py,r,c);onDab&&onDab(px,py,r,c);return}
+  for(let i=2;i<pts.length;i+=2){const x=pts[i],y=pts[i+1],dist=Math.hypot((x-px)*w,(y-py)*h),n=Math.max(1,Math.ceil(dist/Math.max(1,r*w*.3)));
+    for(let k=1;k<=n;k++){const qx=px+(x-px)*k/n,qy=py+(y-py)*k/n;dab(g,w,h,qx,qy,r,c);onDab&&onDab(qx,qy,r,c)}px=x;py=y}
+}
+function dripLine(g,w,h,d,from,to){g.strokeStyle=rgba(d.c,.8);g.lineCap='round';g.lineWidth=Math.max(1.5,d.w*w);g.beginPath();g.moveTo(d.x*w,(d.y+from)*h);g.lineTo(d.x*w,(d.y+to)*h);g.stroke()}
+function dripEnd(g,w,h,d){g.fillStyle=rgba(d.c,.85);g.beginPath();g.arc(d.x*w,(d.y+d.len)*h,Math.max(2,d.w*w*.9),0,6.2832);g.fill()}
+function stencil(g,w,h,x,y,s,c,t){
+  g.save();g.font=`${Math.round(s*h)}px "Rubik Spray Paint", "Sedgwick Ave Display", sans-serif`;g.textAlign='center';g.textBaseline='middle';
+  g.shadowColor=rgba(c,.7);g.shadowBlur=s*h*.25;g.fillStyle=c;g.fillText(t,x*w,y*h);g.shadowBlur=0;g.fillText(t,x*w,y*h);g.restore();
+}
+
+const params=new URLSearchParams(location.search);
+const wallId=params.get('lata');
+if(wallId)initLata(wallId);else initMuro();
+
+/* ================= MURO ================= */
+function initMuro(){
+  $('muro').classList.remove('hide');
+  const bg=$('bg').getContext('2d'),pt=$('paint').getContext('2d'),fx=$('fx').getContext('2d');
+  bricks(bg,W,H);
+  let log=[],dirty=false;const senders=new Map(),drips=[],den=new Map(),conns=new Set();
+  const st=$('mStatus');
+
+  function maybeDrip(x,y,r,c){
+    const k=Math.floor(x*48)+','+Math.floor(y*27),v=(den.get(k)||0)+1;den.set(k,v);
+    if(v>18&&Math.random()<.06&&drips.length<40){den.set(k,8);
+      const d={x:r4(x+(Math.random()-.5)*r*.6),y:r4(y+r*.5*W/H),len:r4(.04+Math.random()*.14),w:r4(r*.13),c,p:0};
+      drips.push(d);log.push([1,d.x,d.y,d.len,d.w,c]);dirty=true}
+  }
+  function apply(ev,live){
+    if(ev[0]===0)stroke(pt,W,H,ev[1],ev[2],ev.slice(3),live?maybeDrip:null);
+    else if(ev[0]===1){const d={x:ev[1],y:ev[2],len:ev[3],w:ev[4],c:ev[5]};dripLine(pt,W,H,d,0,d.len);dripEnd(pt,W,H,d)}
+    else if(ev[0]===2)stencil(pt,W,H,ev[1],ev[2],ev[3],ev[4],ev[5]);
+  }
+  function validEv(e){
+    if(!Array.isArray(e))return null;
+    if(e[0]===0&&okColor(e[2])&&e.length>=5){const p=e.slice(3).map(v=>num(v,0,1));if(p.length%2)p.pop();return[0,num(e[1],.002,.05),e[2],...p]}
+    if(e[0]===1&&okColor(e[5]))return[1,num(e[1],0,1),num(e[2],0,1),num(e[3],0,.3),num(e[4],0,.02),e[5]];
+    if(e[0]===2&&okColor(e[4]))return[2,num(e[1],0,1),num(e[2],0,1),num(e[3],.02,.3),e[4],String(e[5]??'').slice(0,28)];
+    return null;
+  }
+  function onSpray(d,key){
+    if(!d||typeof d!=='object')return;
+    const n=String(d.n||'Lata').slice(0,20),c=okColor(d.c)?d.c:PAL[0],id=key+'|'+n;
+    let s=senders.get(id);if(!s){s={last:null};senders.set(id,s)}
+    s.n=n;s.c=c;s.seen=performance.now();
+    if(Array.isArray(d.cur))s.cur=[num(d.cur[0],0,1),num(d.cur[1],0,1)];
+    if(d.k==='t'){const ev=validEv([2,d.x,d.y,d.s,c,d.t]);if(ev){apply(ev);log.push(ev);dirty=true}return}
+    const r=num(d.r,.002,.05);s.r=r;s.on=!!d.on;if(d.st)s.last=null;
+    const raw=Array.isArray(d.pts)?d.pts.slice(0,600):[],pts=[];
+    for(let i=0;i+1<raw.length;i+=2)pts.push(r4(num(raw[i],0,1)),r4(num(raw[i+1],0,1)));
+    if(pts.length){const ev=[0,r,c,...(s.last?[...s.last,...pts]:pts)];apply(ev,true);log.push(ev);dirty=true;s.last=pts.slice(-2)}
+    if(!d.on)s.last=null;
+  }
+
+  // Pintar con el mouse en el muro (para pruebas)
+  const frame=$('frame');let local=0;
+  const norm=e=>{const b=frame.getBoundingClientRect();return[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]};
+  $('fx').addEventListener('pointerdown',e=>{$('fx').setPointerCapture(e.pointerId);local=1;onSpray({n:'Aquí',c:PAL[0],r:SIZES[1],pts:norm(e),st:1,on:1},'local')});
+  $('fx').addEventListener('pointermove',e=>{if(local)onSpray({n:'Aquí',c:PAL[0],r:SIZES[1],pts:norm(e),on:1},'local')});
+  const up=()=>{if(local){local=0;onSpray({n:'Aquí',pts:[],on:0},'local')}};
+  $('fx').addEventListener('pointerup',up);$('fx').addEventListener('pointercancel',up);
+
+  (function loop(){
+    for(let i=drips.length-1;i>=0;i--){const d=drips[i],np=Math.min(d.len,d.p+.0025+Math.random()*.002);dripLine(pt,W,H,d,d.p,np);d.p=np;if(np>=d.len){dripEnd(pt,W,H,d);drips.splice(i,1)}}
+    fx.clearRect(0,0,W,H);const now=performance.now();
+    for(const s of senders.values()){if(!s.cur||s.n==='Aquí'||now-s.seen>3000)continue;
+      const X=s.cur[0]*W,Y=s.cur[1]*H,R=Math.max(16,(s.r||.014)*W);
+      fx.lineWidth=5;fx.strokeStyle='#000';fx.beginPath();fx.arc(X,Y,R+2,0,6.2832);fx.stroke();
+      fx.lineWidth=3;fx.strokeStyle=s.c;fx.beginPath();fx.arc(X,Y,R,0,6.2832);fx.stroke();
+      if(!s.on){fx.fillStyle=s.c;fx.beginPath();fx.arc(X,Y,4,0,6.2832);fx.fill()}
+      fx.font='600 28px Rubik, sans-serif';const tw=fx.measureText(s.n).width;
+      fx.fillStyle='rgba(0,0,0,.7)';fx.fillRect(X+R+8,Y-20,tw+16,38);fx.fillStyle='#fff';fx.fillText(s.n,X+R+16,Y+9)}
+    requestAnimationFrame(loop)
+  })();
+
+  // Guardado local en el computador del televisor
+  const KEY='muro-laura-trazos';
+  function save(){if(!dirty)return;dirty=false;if(!store(KEY,JSON.stringify(log)))status(st,true,'Memoria llena: descarga la imagen')}
+  setInterval(save,4000);addEventListener('pagehide',save);
+  const restore=()=>{try{const a=JSON.parse(load(KEY)||'[]');if(Array.isArray(a))for(const e of a){const v=validEv(e);if(v){apply(v);log.push(v)}}}catch(e){}};
+  (document.fonts?document.fonts.load('80px "Rubik Spray Paint"').catch(()=>{}):Promise.resolve()).then(restore);
+
+  // Botones
+  $('bQr').onclick=()=>{const h=$('qr').classList.toggle('hide');$('bQr').textContent=h?'Mostrar QR':'Ocultar QR'};
+  $('bFull').onclick=()=>{const el=$('muro');el.requestFullscreen&&el.requestFullscreen().catch(()=>{})};
+  $('bPng').onclick=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage($('bg'),0,0);g.drawImage($('paint'),0,0);
+    c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='muro-de-laura.png';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},'image/png')};
+  const bR=$('bReset');let armT;
+  bR.onclick=()=>{if(bR.dataset.armed!=='true'){bR.dataset.armed='true';bR.textContent='¿Borrar todo? Toca otra vez';clearTimeout(armT);armT=setTimeout(()=>{bR.dataset.armed='false';bR.textContent='Empezar de nuevo'},4000);return}
+    clearTimeout(armT);bR.dataset.armed='false';bR.textContent='Empezar de nuevo';log=[];drips.length=0;den.clear();pt.clearRect(0,0,W,H);store(KEY,'[]')};
+
+  // Conexión: el muro es el anfitrión
+  let id=load('muro-laura-id');if(!id){id='murolaura-'+Math.random().toString(36).slice(2,10);store('muro-laura-id',id)}
+  let peer;
+  function start(){
+    peer=new Peer(id);
+    peer.on('open',pid=>{
+      const url=location.origin+location.pathname+'?lata='+encodeURIComponent(pid);
+      const q=qrcode(0,'M');q.addData(url);q.make();$('qrImg').innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true});
+      status(st,true,'Muro listo. Escanea el QR con el celular')});
+    peer.on('connection',conn=>{
+      conn.on('open',()=>{conns.add(conn);status(st,true,`Latas conectadas: ${conns.size}`)});
+      conn.on('data',d=>onSpray(d,conn.peer));
+      conn.on('close',()=>{conns.delete(conn);status(st,true,`Latas conectadas: ${conns.size}`)});
+    });
+    peer.on('disconnected',()=>{status(st,false,'Reconectando…');setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
+    peer.on('error',e=>{
+      if(e.type==='unavailable-id'){status(st,false,'Este muro ya está abierto en otra pestaña');return}
+      if(e.type==='network'||e.type==='server-error'){status(st,false,'Sin internet. Reintentando…');setTimeout(()=>{peer.destroy();start()},3000)}
+    });
+  }
+  if(window.Peer)start();else status(st,false,'No cargó la conexión. Recarga la página');
+}
+
+/* ================= LATA ================= */
+function initLata(wall){
+  $('lata').classList.remove('hide');
+  let color=PAL[0],size=1,mode='spray',ctrl='gyro',tank=1,on=false,st=false,buf=[],cur=null,last=null,conn=null,peer=null;
+  let ref=null,axis=null,raw=null,sm=null,fov=50;
+  const nm=$('name');nm.value=load('lata-name')||'';
+  const name=()=>nm.value.trim()||'Anónimo';
+  const ls=$('lStatus');
+
+  // Sonido
+  let ac=null,hiss=null;
+  function audio(){if(ac)return;try{ac=new(window.AudioContext||window.webkitAudioContext)();const len=ac.sampleRate,b=ac.createBuffer(1,len,len),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    const src=ac.createBufferSource();src.buffer=b;src.loop=true;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=5200;f.Q.value=.7;hiss=ac.createGain();hiss.gain.value=0;src.connect(f).connect(hiss).connect(ac.destination);src.start()}catch(e){ac=null}}
+  function rattle(){if(!ac)return;for(let i=0;i<3;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.07;o.type='square';o.frequency.value=900+Math.random()*500;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06)}}
+  const hissOn=v=>{if(hiss)hiss.gain.setTargetAtTime(v?.08:0,ac.currentTime,.03)};
+  const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+
+  // Activar: pedir permisos de movimiento (iPhone los exige tras un toque)
+  $('bStart').onclick=async()=>{
+    store('lata-name',nm.value);audio();
+    let ok=true;
+    try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')ok=(await DeviceOrientationEvent.requestPermission())==='granted';
+        if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function')await DeviceMotionEvent.requestPermission().catch(()=>{})}catch(e){ok=false}
+    $('start').classList.add('hide');$('main').classList.remove('hide');
+    setTimeout(()=>{if(!raw){setCtrl('pad');$('padMsg').textContent=(ok?'Este celular no envía el movimiento':'No hubo permiso de movimiento')+', así que vas a pintar con el dedo sobre el muro en miniatura.'}},2000);
+    connect();
+  };
+
+  // Controles
+  const sw=$('lSw');sw.innerHTML=PAL.map((c,i)=>`<button style="background:${c}" aria-label="Color ${i+1}" aria-pressed="${i===0}" data-c="${c}"></button>`).join('');
+  const pick=(box,b)=>{for(const x of box.children)x.setAttribute('aria-pressed',x===b)};
+  sw.onclick=e=>{const b=e.target.closest('button');if(b){color=b.dataset.c;pick(sw,b);$('nozzle').style.background=`radial-gradient(circle at 50% 40%,${color},${color} 30%,#000a 120%)`;$('nozzle').style.color=color==='#ffffff'||color==='#ffd400'||color==='#7cff4f'?'#111':'#fff'}};
+  $('sizes').onclick=e=>{const b=e.target.closest('button');if(b){size=+b.dataset.s;pick($('sizes'),b)}};
+  $('modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;pick($('modes'),b);$('stenTxt').classList.toggle('hide',mode!=='sten');$('nozzle').textContent=mode==='sten'?'Toca para estampar':'Mantén para pintar'};
+  function setCtrl(c){ctrl=c;for(const x of $('ctrl').children)x.setAttribute('aria-pressed',x.dataset.c===c);$('gyroUI').classList.toggle('hide',c!=='gyro');$('padUI').classList.toggle('hide',c!=='pad');$('bCal').classList.toggle('hide',c!=='gyro');$('gyroUI').style.display=c==='gyro'?'flex':''}
+  $('ctrl').onclick=e=>{const b=e.target.closest('button');if(b)setCtrl(b.dataset.c)};
+  $('sens').oninput=e=>{fov=+e.target.value};
+
+  function meter(){$('meter').style.width=Math.round(tank*100)+'%';const need=tank<.08;$('shake').classList.toggle('need',need);$('shake').textContent=need?'¡Agita!':'Agitar'}
+  function refill(v){tank=Math.min(1,tank+v);meter()}
+  $('shake').onclick=()=>{audio();rattle();buzz(25);refill(.25)};
+
+  // Giroscopio: dirección en la que apunta el celular
+  function dir(a,b,g){
+    const d=Math.PI/180,cA=Math.cos(a*d),sA=Math.sin(a*d),cB=Math.cos(b*d),sB=Math.sin(b*d),cG=Math.cos(g*d),sG=Math.sin(g*d);
+    const top=[-cB*sA,cA*cB,sB];                                   // borde superior del celular
+    const back=[-(cG*sA*sB+cA*sG),-(sA*sG-cA*cG*sB),-(cB*cG)];       // cámara trasera
+    return{top,back};
+  }
+  const angles=v=>[Math.atan2(v[0],v[1])*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,v[2])))*180/Math.PI];
+  addEventListener('deviceorientation',e=>{if(e.alpha==null)return;raw=dir(e.alpha,e.beta||0,e.gamma||0);
+    if(!ref||ctrl!=='gyro')return;
+    const[yaw,pitch]=angles(raw[axis]);
+    const dy=((yaw-ref[0]+540)%360)-180,dp=pitch-ref[1];
+    const x=.5+dy/fov,y=.5-dp/(fov*.5625);
+    const t=[Math.min(1,Math.max(0,x)),Math.min(1,Math.max(0,y))];
+    sm=sm?[sm[0]+(t[0]-sm[0])*.45,sm[1]+(t[1]-sm[1])*.45]:t;
+    cur=[r4(sm[0]),r4(sm[1])];if(on&&mode==='spray')addPoint(cur)});
+  $('bCal').onclick=()=>{audio();if(!raw){$('calMsg').textContent='Este celular no está enviando el movimiento. Usa el modo con el dedo en Ajustes.';return}
+    axis=Math.abs(raw.top[2])<Math.abs(raw.back[2])?'top':'back';ref=angles(raw[axis]);sm=null;buzz(40);
+    $('calMsg').textContent='Listo. Si el cursor se corre, apunta al centro y vuelve a calibrar.'};
+
+  // Agitar de verdad
+  let lastShake=0;
+  addEventListener('devicemotion',e=>{const a=e.acceleration;if(!a||a.x==null)return;const m=Math.hypot(a.x,a.y,a.z);const now=performance.now();
+    if(m>14&&now-lastShake>180&&tank<.98){lastShake=now;refill(.06);rattle()}});
+
+  // Pintar
+  function addPoint(p){if(tank<=0){if(on){on=false;hissOn(0);$('nozzle').classList.remove('on');send()}return}
+    buf.push(p[0],p[1]);tank=Math.max(0,tank-.0035);meter();
+    if(ctrl==='pad'){stroke(pp,640,360,SIZES[size],color,last?[...last,...p]:p);last=p}}
+  function begin(){audio();if(mode==='sten'){stamp();return}if(tank<=0){meter();buzz(80);return}if(!cur)return;
+    on=true;st=true;last=null;hissOn(1);$('nozzle').classList.add('on');addPoint(cur)}
+  function end(){if(!on)return;on=false;last=null;hissOn(0);$('nozzle').classList.remove('on');send()}
+  function stamp(){if(!cur)return;const t=$('stenTxt').value.trim();if(!t)return;const s=[.05,.08,.13][size];buzz(30);
+    if(ctrl==='pad')stencil(pp,640,360,cur[0],cur[1],s,color,t);
+    tx({k:'t',n:name(),c:color,x:cur[0],y:cur[1],s,t,cur})}
+  const nz=$('nozzle');
+  nz.addEventListener('pointerdown',e=>{e.preventDefault();nz.setPointerCapture(e.pointerId);if(!ref){$('calMsg').textContent='Primero apunta al centro del televisor y toca Calibrar.';buzz(80);return}begin()});
+  nz.addEventListener('pointerup',end);nz.addEventListener('pointercancel',end);nz.addEventListener('contextmenu',e=>e.preventDefault());
+
+  const pad=$('pad'),pp=$('pPaint').getContext('2d');bricks($('pBg').getContext('2d'),640,360);
+  const pnorm=e=>{const b=pad.getBoundingClientRect();return[r4(Math.min(1,Math.max(0,(e.clientX-b.left)/b.width))),r4(Math.min(1,Math.max(0,(e.clientY-b.top)/b.height)))]};
+  pad.addEventListener('pointerdown',e=>{pad.setPointerCapture(e.pointerId);cur=pnorm(e);begin()});
+  pad.addEventListener('pointermove',e=>{cur=pnorm(e);if(on)addPoint(cur)});
+  pad.addEventListener('pointerup',end);pad.addEventListener('pointercancel',end);
+
+  // Envío al muro, 30 veces por segundo
+  function tx(d){if(conn&&conn.open){try{conn.send(d)}catch(e){}}}
+  function send(){tx({n:name(),c:color,r:SIZES[size],pts:buf,st,on,cur});buf=[];st=false}
+  setInterval(()=>{if(cur)send()},33);
+
+  function connect(){
+    status(ls,false,'Conectando…');
+    if(!window.Peer){status(ls,false,'No cargó la conexión');return}
+    peer=new Peer();
+    peer.on('open',()=>link());
+    peer.on('error',e=>{status(ls,false,e.type==='peer-unavailable'?'No encuentro el muro. ¿Está abierto?':'Sin conexión. Reintentando…');setTimeout(()=>{if(!conn||!conn.open)retry()},2500)});
+    peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  }
+  function link(){conn=peer.connect(wall,{serialization:'json',reliable:true});
+    conn.on('open',()=>{status(ls,true,'Conectada al muro');buzz(30)});
+    conn.on('close',()=>{status(ls,false,'Se cayó la conexión. Reintentando…');setTimeout(retry,1500)})}
+  function retry(){if(peer&&!peer.destroyed&&peer.open)link();else{try{peer&&peer.destroy()}catch(e){}connect()}}
+  meter();
+}
+}
+</script>
+</body>
+</html>
